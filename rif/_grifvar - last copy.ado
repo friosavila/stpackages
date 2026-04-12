@@ -1197,7 +1197,7 @@ void rif_acindex(string scalar ywb,touse,newvar) {
 			if (info2[j,2]>info2[j,1]) {
 				naux = rows(aux2)
 				aux2 = panelsubmatrix(aux3, j, info2)
-				padj[|info2[j,1],1 \ info2[j,2],1|]=J(naux,1,1)#(0.5/nn):*(aux2[naux,2]:+aux2[1,2]-aux2[1,1])
+				padj[|info2[j,1],1 \ info2[j,2],1|]=J(naux,1,1)#(0.5/nn)*(aux2[naux,2]:+aux2[1,2]-aux2[1,1])
 			}
 		}
 		covx = runningsum( (aux[,1]:- glp[nn]):*(padj:-.5):* awgt:/nn)
