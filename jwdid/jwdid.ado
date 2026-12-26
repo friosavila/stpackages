@@ -611,14 +611,18 @@ program jwdid, eclass
 	}
 	** for xs: Interaction with Glist and Tlist
 	
-	foreach i of local glist {
-		          local ogxvar `ogxvar' i`i'.`gvar'#c.(`xvarvar' `xgvar')
+	** Only when there is something to interact. An empty "i4.gvar#c.( )" makes Stata
+	** keep a single level of the i.gvar and i.tvar that come later in the command
+	if trim("`xvarvar' `xgvar'")!="" {
+		foreach i of local glist {
+			local ogxvar `ogxvar' i`i'.`gvar'#c.(`xvarvar' `xgvar')
+		}
 	}
 	
 	foreach j of local tlist {
 		* To avoid Multicolinearity in Simple cases
         local cj = `cj'+1
-        if `cj'>1 local otxvar `otxvar' i`j'.`tvar'#c.(`x' `xtvar')
+        if `cj'>1 & trim("`x' `xtvar'")!="" local otxvar `otxvar' i`j'.`tvar'#c.(`x' `xtvar')
 	}
 
 	
