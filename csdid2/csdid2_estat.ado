@@ -129,9 +129,15 @@ end
 	if `ktype'>0 		mata: csdidstat.test_type  = `ktype'      
 	else {
 		mata: csdidstat.pretrend(`csname')
+		// error is 1 if the selection has no pre-treatment ATTGT. chi2_ would be that of the previous test
+		mata: st_local("noattgt",strofreal(csdidstat.error))
+		if `noattgt'==1 {
+			display as error "No pre-treatment ATTGT in this selection"
+			exit 498
+		}
 		display "Pre-trend test"
 		display "H0: All ATTGT=g for all T<G"
-		display "chi2(`r(df)') = " %10.4f scalar(chi2_)
+		display "chi2(`=scalar(df_)') = " %10.4f scalar(chi2_)
 		display "p-value  = " %10.4f scalar(pchi2_)	
 		return   scalar chi2  = scalar(chi2_)
 		return   scalar pchi2 = scalar(pchi2_)	
