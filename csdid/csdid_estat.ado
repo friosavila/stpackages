@@ -59,7 +59,9 @@ program csdid_pretrend, sortpreserve rclass
 	}
 	else display "Pretrend Test. H0 All Pre-treatment are equal to 0"
 
-	mata:csdid_pretrend("e(b_attgt)","e(V_attgt)","`e(glev)'","`e(tlev)'","`window'")
+	local lg = 0
+	if 	"`e(typebase)'"=="long2" local lg = 1
+	mata:csdid_pretrend("e(b_attgt)","e(V_attgt)","`e(glev)'","`e(tlev)'","`window'", `lg')
 	display "chi2(`r(df)') = " %10.4f `r(chi2)'
 	display "p-value  = " %10.4f `r(pchi2)'
 	return   scalar chi2  = `r(chi2)'
@@ -260,7 +262,9 @@ program csdid_cevent, sortpreserve rclass
    	display "ATT for events between `window'"
 	display "Event Study:Aggregate effects"
 	
-	mata:csdid_cevent("e(b_attgt)","e(V_attgt)","`e(glev)'","`e(tlev)'","`window'", `balance')
+	local lg = 0
+	if 	"`e(typebase)'"=="long2" local lg = 1
+	mata:csdid_cevent("e(b_attgt)","e(V_attgt)","`e(glev)'","`e(tlev)'","`window'", `balance', `lg')
 	tempname lastreg
 	tempvar b V table
 	matrix `b' = r_b_
@@ -488,11 +492,12 @@ void csdid_calendar(string scalar bb_, vv_, gl_, tl_, real scalar from){
 	///stata("matrix rowname r_V_ ="+coleqnm)
 	}
 
-void csdid_pretrend(string scalar bb_, vv_, gl_, tl_, wnd_ ){
+void csdid_pretrend(string scalar bb_, vv_, gl_, tl_, wnd_ , real scalar lng){
     real matrix b, v , ii, glvl, tlvl, wnd 
 	glvl = strtoreal(tokens(gl_));tlvl = strtoreal(tokens(tl_))	
 	b=st_matrix(bb_);v=st_matrix(vv_)
 	wndw=strtoreal(tokens(wnd_))
+	if (lng==1) lng=event_gap(glvl,tlvl)
 
 	real scalar k, i, j, smp
 	k=0;ii=J(1,0,.)
@@ -512,6 +517,7 @@ void csdid_pretrend(string scalar bb_, vv_, gl_, tl_, wnd_ ){
 			for(j=1;j<=cols(tlvl);j++) {
 				k++
 				smp = (tlvl[j]-glvl[i])
+				smp = smp-lng*(smp<0)
 				smp = (smp >= wndw[1])*(smp <= wndw[2])*(smp<0)
 				
 				if ( ( smp ==1 ) & (b[k]!=0) )  {
@@ -569,9 +575,18 @@ void csdid_simple(string scalar bb_, vv_, gl_, tl_, real scalar from) {
 	st_matrix("r_V_",vvv)
 }
 
-vector event_list(real matrix glvl, tlvl,window){
+/// With long2, pre-treatment cells are stored one period late. This is the shift used in the labels (Tm#)
+real scalar event_gap(real matrix glvl, tlvl){
+	real matrix evnt
+	evnt=event_list(glvl,tlvl,J(1,0,.),0)
+	if (cols(evnt)<2) return(1)
+	return(max( evnt[1,2..cols(evnt)]-evnt[1,1..(cols(evnt)-1)] ))
+}
+
+/// window is in the same units as the labels
+vector event_list(real matrix glvl, tlvl,window, real scalar lng){
  	real matrix toreturn, toreturn2
-	real scalar i,j
+	real scalar i,j,evt
 	toreturn=J(1,0,.)
 	toreturn2=J(1,0,.)
 	for(i=1;i<=cols(glvl);i++) {
@@ -584,7 +599,8 @@ vector event_list(real matrix glvl, tlvl,window){
 	if (cols(window)==0) return(toreturn)
 	else {
 	    for(i=1;i<=cols(toreturn);i++){
-		    if  ( (toreturn[i]>=window[1]) & (toreturn[i]<=window[2]) )    toreturn2=toreturn2,toreturn[i]
+		    evt = toreturn[i]-lng*(toreturn[i]<0)
+		    if  ( (evt>=window[1]) & (evt<=window[2]) )    toreturn2=toreturn2,toreturn[i]
 		}
 		 
 		return(toreturn2)
@@ -614,7 +630,8 @@ vector ptreat(real matrix glvl, tlvl, b){
 	///trtp=ptreat(glvl,tlvl, b )
 	
 	real matrix evnt_lst
-	evnt_lst=event_list(glvl,tlvl,wndw)
+	if (lng==1) lng=event_gap(glvl,tlvl)
+	evnt_lst=event_list(glvl,tlvl,wndw,lng)
 	
 	
  	real scalar k, i, j, h, flag
@@ -635,9 +652,6 @@ vector ptreat(real matrix glvl, tlvl, b){
 	iit=J(1,0,.)
 	/// THINK HOW TO ID Possitive Events. 
 	/// 
-		if (lng==1) {
-			lng=max( evnt_lst[1,2..length(evnt_lst)]-evnt_lst[1,1..(length(evnt_lst)-1)] )
-		}
 		
 	for(h=1;h<=cols(evnt_lst);h++){
 		k=0
@@ -721,14 +735,15 @@ vector ptreat(real matrix glvl, tlvl, b){
 	}
  
  
-  void csdid_cevent(string scalar  bb_, vv_, gl_, tl_, wnw, real scalar bal ){
+  void csdid_cevent(string scalar  bb_, vv_, gl_, tl_, wnw, real scalar bal , lng){
     real matrix b, v , ii, jj, glvl, tlvl, wndw, trtp
-	real scalar from, tto
+	real scalar from, tto, evt
 	
 	glvl = strtoreal(tokens(gl_));tlvl = strtoreal(tokens(tl_))	
 	b=st_matrix(bb_);v=st_matrix(vv_)
 	wndw=strtoreal(tokens(wnw))
 	from=wndw[1];tto=wndw[2]
+	if (lng==1) lng=event_gap(glvl,tlvl)
 	 
 	// Find Balance
 	/// trtp=ptreat(glvl,tlvl, b )
@@ -744,7 +759,9 @@ vector ptreat(real matrix glvl, tlvl, b){
 		for(i=1;i<=cols(glvl);i++) {
 		for(j=1;j<=cols(tlvl);j++) {
 			k++
-			if ((tlvl[j]-glvl[i]<=tto) &  (tlvl[j]-glvl[i]>=from) & (b[k]!=0) ) {
+			evt = tlvl[j]-glvl[i]
+			evt = evt-lng*(evt<0)
+			if ((evt<=tto) &  (evt>=from) & (b[k]!=0) ) {
 				ii[k] = 1
 				//jj=jj,i
 			}

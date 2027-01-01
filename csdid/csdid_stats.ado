@@ -350,9 +350,18 @@ end
 
 mata:
 
- vector event_list(real matrix glvl, tlvl,window){
+/// With long2, pre-treatment cells are stored one period late. This is the shift used in the labels (Tm#)
+real scalar event_gap(real matrix glvl, tlvl){
+	real matrix evnt
+	evnt=event_list(glvl,tlvl,J(1,0,.),0)
+	if (cols(evnt)<2) return(1)
+	return(max( evnt[1,2..cols(evnt)]-evnt[1,1..(cols(evnt)-1)] ))
+}
+
+/// window is in the same units as the labels
+ vector event_list(real matrix glvl, tlvl,window, real scalar lng){
  	real matrix toreturn, toreturn2
-	real scalar i,j
+	real scalar i,j,evt
 	toreturn=J(1,0,.)
 	toreturn2=J(1,0,.)
 	for(i=1;i<=cols(glvl);i++) {
@@ -365,7 +374,8 @@ mata:
 	if (cols(window)==0) return(toreturn)
 	else {
 	    for(i=1;i<=cols(toreturn);i++){
-		    if  ( (toreturn[i]>=window[1]) & (toreturn[i]<=window[2]) )    toreturn2=toreturn2,toreturn[i]
+		    evt = toreturn[i]-lng*(toreturn[i]<0)
+		    if  ( (evt>=window[1]) & (evt<=window[2]) )    toreturn2=toreturn2,toreturn[i]
 		}
 		 
 		return(toreturn2)
@@ -439,13 +449,16 @@ void makerif2(string scalar rifgt_ , rifwt_ , agg,
 		ind_gt=J(1,0,.)
 		// to verify is combination exists
 		ind_wt=colsum(abs(rifgt))
-		real scalar ffrom, tto
+		real scalar ffrom, tto, evt
 		ffrom=wndw[1];tto=wndw[2]
+		if (lng==1) lng=event_gap(glvl,tlvl)
 		for(i=1;i<=cols(glvl);i++) {
 			for(j=1;j<=cols(tlvl);j++) {
 				k++
 				// G <= T
- 				if ((tlvl[j]-glvl[i]<=tto) & (tlvl[j]-glvl[i]>=ffrom) & (ind_wt[k]!=0)) {
+				evt = tlvl[j]-glvl[i]
+				evt = evt-lng*(evt<0)
+ 				if ((evt<=tto) & (evt>=ffrom) & (ind_wt[k]!=0)) {
 					//ag_rif=ag_rif, rifgt[.,k]
 					//ag_wt =ag_wt , rifwt[.,i]
 					ind_gt=ind_gt,k
@@ -545,15 +558,13 @@ void makerif2(string scalar rifgt_ , rifwt_ , agg,
 	if (agg=="event") {
 		// i groups j time
 		real matrix evnt_lst, iit
-		evnt_lst=event_list(glvl,tlvl,wndw)
+		if (lng==1) lng=event_gap(glvl,tlvl)
+		evnt_lst=event_list(glvl,tlvl,wndw,lng)
 		coleqnm="Pre_avg Post_avg "
 		ind_wt=colsum(abs(rifgt))
 		sumwgt = aux =J(rows(rifwt),0,.)
 		iit = J(1,0,.)
 		
-		if (lng==1) {
-			lng=max( evnt_lst[1,2..length(evnt_lst)]-evnt_lst[1,1..(length(evnt_lst)-1)] )
-		}
  
 		for(h=1;h<=cols(evnt_lst);h++){
 			k=0
