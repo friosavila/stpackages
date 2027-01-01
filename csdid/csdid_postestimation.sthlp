@@ -43,7 +43,8 @@ Aggregation subcommands.
 {synopt:{opt event}}Estimates the dynamic ATT's. ATT's are estimated using all periods relative to the 
 period of the first treatment, across all cohorts.{p_end}
 
-{synopt:{opt event, window(#1 #2)}}Same as above, but request only events between #1 and #2 to be estimated. {p_end}
+{synopt:{opt event, window(#1 #2)}}Same as above, but request only events between #1 and #2 to be estimated. 
+Periods are counted as in the labels of the output (-2 is Tm2, 1 is Tp1), also after {opt long2}. {p_end}
 
 {synopt:{opt cevent, window(#1 #2)}}Estimates Censored Event averages. It estimates the average across all ATTGT's that correspond 
 to periods between T#1 and T#2, inclusive. For example estat cevent , window(0 0) simply reproduces the effect at T+0.{p_end}
